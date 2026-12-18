@@ -1,0 +1,53 @@
+
+name: Comment Preview URL
+
+on:
+  workflow_run:
+    workflows: ["Build PR Preview Image"]
+    types:
+      - completed
+
+permissions:
+  pull-requests: write
+  actions: read
+
+jobs:
+  comment:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Find Pull Request
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prs = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.payload.workflow_run.head_sha
+            });
+
+            const pr = prs.data.find(p => p.state === 'open');
+
+            if (!pr) {
+              core.setFailed('No open Pull Request found.');
+              return;
+            }
+
+            core.setOutput('number', pr.number);
+
+      - name: Comment Preview URL
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PREVIEW_URL: ${{ vars.PREVIEW_URL }}
+        run: |
+          gh pr comment "$PR_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
+            --body "Preview Environment
+
+          Preview URL: $PREVIEW_URL
+
+          Environment: pr-$PR_NUMBER"
