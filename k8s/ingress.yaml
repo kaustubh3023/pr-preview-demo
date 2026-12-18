@@ -7,10 +7,9 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: pr-preview.example.com
-      http:
+    - http:
         paths:
-          - path: /
+          - path: /pr-12
             pathType: Prefix
             backend:
               service:
